@@ -1,0 +1,18 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Not connected to the fridge yet. Wait for it to connect, then try again." : {
+
+    },
+    "That compartment doesn't exist on this fridge." : {
+
+    },
+    "The fridge didn't respond. Keep it powered on and nearby, then try again." : {
+
+    },
+    "The fridge disconnected before it could finish." : {
+
+    }
+  },
+  "version" : "1.0"
+}
