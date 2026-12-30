@@ -67,7 +67,8 @@ public enum FrameCodec {
         payload.append(UInt8(bitPattern: status.zone1.tempCompCold))
         payload.append(UInt8(bitPattern: status.zone1.tempCompHalt))
 
-        if let zone2 = status.zone2 {
+        // Boards that report a zone 2 block expect one back, fitted or not.
+        if let zone2 = status.zone2 ?? zone2Block(in: status.rawPayload) {
             payload.append(UInt8(bitPattern: zone2.targetTemperature))
             payload.append(contentsOf: [0, 0])
             payload.append(UInt8(bitPattern: zone2.hysteresis))
@@ -117,7 +118,7 @@ public enum FrameCodec {
         let batteryVoltage = Double(data[16]) + Double(data[17]) / 10.0
 
         let zone1 = decodeZone1(from: data)
-        let zone2 = data.count >= 28 ? decodeZone2(from: data) : nil
+        let zone2 = zone2Block(in: data).flatMap { $0.currentTemperature == noSensorReading ? nil : $0 }
 
         return FridgeStatus(
             controlsLocked: controlsLocked,
@@ -148,8 +149,13 @@ public enum FrameCodec {
         )
     }
 
-    private static func decodeZone2(from data: [UInt8]) -> ZoneStatus {
-        ZoneStatus(
+    /// Some single-zone fridges (Alpicool C15) run the dual-zone board and send a
+    /// zone 2 block anyway. With no sensor wired up, its temperature reads 0x80.
+    private static let noSensorReading = Int8.min
+
+    private static func zone2Block(in data: [UInt8]) -> ZoneStatus? {
+        guard data.count >= 28 else { return nil }
+        return ZoneStatus(
             targetTemperature: Int8(bitPattern: data[18]),
             hysteresis: Int8(bitPattern: data[21]),
             tempCompHot: Int8(bitPattern: data[22]),

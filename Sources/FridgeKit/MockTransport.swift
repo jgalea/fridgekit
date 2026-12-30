@@ -169,8 +169,13 @@ public final class MockTransport: BLETransport, @unchecked Sendable {
             let incoming = Array(payload.dropFirst())
             if incoming.count < status.rawPayload.count {
                 var merged = status.rawPayload
-                for index in incoming.indices {
+                // The set frame has no temperature or battery bytes, so zone 2 sits
+                // four bytes earlier than it does in a status frame.
+                for index in incoming.indices.prefix(14) {
                     merged[index] = incoming[index]
+                }
+                if incoming.count >= 22, merged.count >= 28 {
+                    merged.replaceSubrange(18 ..< 26, with: incoming[14 ..< 22])
                 }
                 if let decoded = FrameCodec.decodeStatusPayload(merged) {
                     status = decoded

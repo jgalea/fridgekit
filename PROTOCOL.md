@@ -18,6 +18,8 @@ Read these first. Each one costs a day if you find it yourself.
 
 **"Dual zone" often means one controllable zone.** Many two-compartment fridges (the Vevor NLD series, for example) have one compressor and one thermostat: the second compartment is passive, has no sensor, and simply runs warmer. Its status frame carries a single zone block. Genuinely dual-zone units (the NLS series) report a second block. Branch on what the frame contains, not on what the marketing says.
 
+**A zone 2 block does not prove there is a zone 2.** The Alpicool C15 has one compartment but reports the block anyway, with a zone 2 temperature of `0x80` (-128). Treat that as "no sensor" and hide the zone, but keep sending the block back in set frames.
+
 ## Transport
 
 | | |

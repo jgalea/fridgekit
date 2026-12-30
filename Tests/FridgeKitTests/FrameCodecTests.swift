@@ -163,4 +163,52 @@ final class FrameCodecTests: XCTestCase {
             XCTAssertEqual(emitted2[0], packet)
         }
     }
+
+    func testLockOnlyChangesTheLockByteInTheSetFrame() {
+        var status = MockTransport.singleZoneHardwareStatus()
+        status.controlsLocked = false
+        let unlocked = FrameCodec.encodeSet(status)
+        status.controlsLocked = true
+        let locked = FrameCodec.encodeSet(status)
+
+        // Preamble (2), length, command, then the settings block: lock is its first byte.
+        XCTAssertEqual(unlocked[4], 0)
+        XCTAssertEqual(locked[4], 1)
+        let changed = zip(unlocked, locked).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
+        XCTAssertEqual(changed.filter { $0 < locked.count - 2 }, [4])
+    }
+
+    /// An Alpicool C15: one compartment on a dual-zone board. Values are from an
+    /// owner's screenshot (39 °C, target -5 °C, 12.6 V, zone 2 at -128 °C).
+    private static let c15Status: [UInt8] = [
+        0x00, 0x01, 0x01, 0x00,
+        0xFB, 0x14, 0xEC, 0x02,
+        0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x27,
+        0x64, 0x0C, 0x06,
+        0x00, 0x00, 0x00, 0x02,
+        0x00, 0x00, 0x00, 0x00, 0x80,
+        0x00, 0x00, 0x00,
+    ]
+
+    func testZoneWithoutASensorIsNotAZone() throws {
+        let status = try XCTUnwrap(FrameCodec.decodeStatusPayload(Self.c15Status))
+        XCTAssertEqual(status.zone1.currentTemperature, 39)
+        XCTAssertEqual(status.zone1.targetTemperature, -5)
+        XCTAssertNil(status.zone2)
+
+        var fitted = Self.c15Status
+        fitted[26] = 0xEE
+        XCTAssertEqual(FrameCodec.decodeStatusPayload(fitted)?.zone2?.currentTemperature, -18)
+    }
+
+    func testSetFrameKeepsTheZone2BlockTheBoardSent() throws {
+        var status = try XCTUnwrap(FrameCodec.decodeStatusPayload(Self.c15Status))
+        status.controlsLocked = true
+        let payload = try XCTUnwrap(FrameCodec.extractPayload(FrameCodec.encodeSet(status)))
+        XCTAssertEqual(payload, [
+            0x02, 0x01, 0x01, 0x01, 0x00, 0xFB, 0x14, 0xEC, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ])
+    }
 }
